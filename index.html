@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>대전 어린이보호구역 안전환경 진단</title>
+    <link rel="preconnect" href="https://unpkg.com" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <header class="brand">
+          <div>
+            <p>사고다발 패턴 기반</p>
+            <h1>대전 어린이보호구역 안전환경 진단</h1>
+          </div>
+          <span class="status-pill">AI 보조 분석</span>
+        </header>
+
+        <section class="metrics" aria-label="핵심 지표">
+          <article>
+            <strong id="metric-zones">0</strong>
+            <span>지도 표시 후보지</span>
+          </article>
+          <article>
+            <strong id="metric-accidents">0</strong>
+            <span>전국 사고다발지</span>
+          </article>
+          <article>
+            <strong id="metric-facilities">0</strong>
+            <span>시설 좌표 데이터</span>
+          </article>
+        </section>
+
+        <section class="controls" aria-label="필터">
+          <label>
+            구 선택
+            <select id="district-filter">
+              <option value="all">대전 전체</option>
+            </select>
+          </label>
+          <label>
+            정렬
+            <select id="sort-mode">
+              <option value="risk">취약 점수 높은 순</option>
+              <option value="similarity">사고다발 패턴 유사도</option>
+              <option value="pressure">주변 환경밀도</option>
+            </select>
+          </label>
+          <div class="layer-toggles">
+            <button class="toggle active" data-layer="accident">대전 사고다발지</button>
+            <button class="toggle active" data-layer="radius">300m 반경</button>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-title">
+            <h2>위험환경 후보지</h2>
+            <span id="list-count">0곳</span>
+          </div>
+          <div id="ranking-list" class="ranking-list"></div>
+        </section>
+      </aside>
+
+      <main class="workspace">
+        <div class="map-frame">
+          <div id="map"></div>
+          <div class="score-legend" aria-label="취약 점수 색상 기준">
+            <strong>취약 점수</strong>
+            <span><i class="legend-red"></i>75점 이상</span>
+            <span><i class="legend-orange"></i>65-74점</span>
+            <span><i class="legend-yellow"></i>55-64점</span>
+            <span><i class="legend-green"></i>45-54점</span>
+            <span><i class="legend-blue"></i>44점 이하</span>
+          </div>
+        </div>
+
+        <section class="inspector" aria-label="선택 보호구역 상세">
+          <div class="inspector-main">
+            <div>
+              <p id="selected-region">대전 전체</p>
+              <h2 id="selected-name">보호구역을 선택하세요</h2>
+              <p id="selected-address" class="address-line">전국 사고다발 보호구역 패턴과 대전 보호구역 주변 환경의 유사도를 계산합니다.</p>
+            </div>
+            <div class="score-dial">
+              <span id="selected-score">--</span>
+              <small>취약 점수</small>
+            </div>
+          </div>
+
+          <div class="detail-grid">
+            <article>
+              <span>도로폭</span>
+              <strong id="detail-road">-</strong>
+            </article>
+            <article>
+              <span>횡단보도</span>
+              <strong id="detail-crosswalks">-</strong>
+            </article>
+            <article>
+              <span>신호등</span>
+              <strong id="detail-signals">-</strong>
+            </article>
+            <article>
+              <span>패턴 유사도</span>
+              <strong id="detail-similarity">-</strong>
+            </article>
+          </div>
+
+          <div class="nearby-grid">
+            <div class="near-card">
+              <span>CCTV</span>
+              <strong id="near-cctv">-</strong>
+            </div>
+            <div class="near-card">
+              <span>과속방지턱</span>
+              <strong id="near-bumps">-</strong>
+            </div>
+            <div class="near-card">
+              <span>주정차 단속</span>
+              <strong id="near-parking">-</strong>
+            </div>
+            <div class="near-card">
+              <span>최근접 사고다발지</span>
+              <strong id="near-accident">-</strong>
+            </div>
+          </div>
+
+          <div class="score-explain">
+            <div class="section-title">
+              <h3>점수 산정 근거</h3>
+              <span>사고 예측이 아닌 점검 우선순위</span>
+            </div>
+            <div id="score-breakdown" class="score-breakdown"></div>
+          </div>
+
+          <div class="map-actions">
+            <a id="kakao-map-link" class="map-link" href="#" target="_blank" rel="noreferrer">카카오맵에서 보기</a>
+            <a id="naver-map-link" class="map-link" href="#" target="_blank" rel="noreferrer">네이버지도에서 보기</a>
+          </div>
+
+          <div class="recommendation">
+            <h3>우선 점검 근거</h3>
+            <ul id="reason-list"></ul>
+          </div>
+        </section>
+
+        <section class="dashboard">
+          <div class="panel wide-panel">
+            <div class="section-title">
+              <h2>우선순위 산정 기준</h2>
+              <span>점수는 현장 점검 후보지 선별용</span>
+            </div>
+            <div class="criteria-grid">
+              <article>
+                <strong>1. 사고다발 패턴 유사도</strong>
+                <span>전국 사고다발지 531곳의 반경 300m 평균 환경과 대전 보호구역의 유사성을 계산합니다.</span>
+              </article>
+              <article>
+                <strong>2. 일반 보호구역 대비 환경밀도</strong>
+                <span>전국 일반 어린이보호구역 14,606곳의 상위 25% 기준과 비교해 횡단·신호·교육·상업 시설 밀집도를 봅니다.</span>
+              </article>
+              <article>
+                <strong>3. 보행·차량 혼재 요소</strong>
+                <span>횡단보도, 신호등, 버스정류장, 학원, 음식점, 상가 POI가 함께 많은지 반영합니다.</span>
+              </article>
+              <article>
+                <strong>4. 관리시설 보완 신호</strong>
+                <span>CCTV, 주정차 단속구간, 과속방지턱 데이터의 공백을 현장 점검 필요 신호로 봅니다.</span>
+              </article>
+              <article>
+                <strong>5. 사고다발지 인접성</strong>
+                <span>기존 대전 사고다발지와 가까운 보호구역은 같은 생활권으로 함께 점검하도록 보조 가중치를 둡니다.</span>
+              </article>
+              <article>
+                <strong>해석 주의</strong>
+                <span>이 순위는 사고 확률 예측이 아니라 공공데이터와 지도 API 기반 안전환경 점검 우선순위입니다.</span>
+              </article>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
